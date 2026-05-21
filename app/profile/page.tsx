@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useRef } from "react";
 
 export default function Profil() {
   const [user, setUser] = useState<any>(null);
@@ -15,6 +16,53 @@ export default function Profil() {
     }
     setUser(JSON.parse(userData));
   }, [router]);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadLoading, setUploadLoading] = useState(false);
+
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Molimo odaberite sliku.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Slika ne sme biti veća od 5MB.");
+      return;
+    }
+
+    setUploadLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("slika", file);
+
+      const token = localStorage.getItem("token");
+      const res = await fetch(`/api/korisnici/${user.id}/slika`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        alert(data.error || "Greška pri uploadu slike");
+        return;
+      }
+
+      const updatedUser = { ...user, profilnaSlika: data.profilnaSlika };
+      setUser(updatedUser);
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      alert("Profilna slika uspešno promenjena!");
+    } catch (err) {
+      console.error(err);
+      alert("Greška pri uploadu slike");
+    } finally {
+      setUploadLoading(false);
+    }
+  };
 
   const handleDeleteAccount = async () => {
     if (
@@ -96,19 +144,45 @@ export default function Profil() {
               </p>
             </div>
 
-            {/* Profilna slika */}
+            {/* Profilna slika — klikabilna */}
             <div className="flex justify-center mb-8">
-              <div className="w-32 h-32 bg-white/20 rounded-full flex items-center justify-center text-6xl border-4 border-white/30 shadow-xl">
-                {user.profilnaSlika ? (
-                  <img
-                    src={user.profilnaSlika}
-                    alt={user.ime}
-                    className="w-full h-full rounded-full object-cover"
-                  />
-                ) : (
-                  "👤"
-                )}
+              <div
+                className="relative w-32 h-32 cursor-pointer group"
+                onClick={() => fileInputRef.current?.click()}
+                title="Klikni da promeniš sliku"
+              >
+                <div className="w-32 h-32 bg-white/20 rounded-full flex items-center justify-center text-6xl border-4 border-white/30 shadow-xl overflow-hidden">
+                  {user.profilnaSlika ? (
+                    <img
+                      src={user.profilnaSlika}
+                      alt={user.ime}
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  ) : (
+                    "👤"
+                  )}
+                </div>
+
+                {/* Overlay na hover */}
+                <div className="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  {uploadLoading ? (
+                    <span className="text-white text-sm">...</span>
+                  ) : (
+                    <span className="text-white text-sm font-body text-center leading-tight px-2">
+                      Promeni sliku
+                    </span>
+                  )}
+                </div>
               </div>
+
+              {/* Skriveni input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageChange}
+              />
             </div>
 
             {/* Informacije */}

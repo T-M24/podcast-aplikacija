@@ -33,6 +33,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - ./public/uploads:/app/public/uploads
     networks:
       - podcast-network
     command: sh -c "node_modules/.bin/prisma migrate deploy && npx prisma db seed && node server.js"
